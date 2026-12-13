@@ -2,26 +2,92 @@ import "dotenv/config";
 import bcrypt from "bcrypt";
 import { ReadingSlot, Role } from "../src/generated/prisma/client.js";
 import { prisma } from "../src/lib/prisma.js";
+import { closeRedis, invalidateUserReports } from "../src/lib/redis.js";
 
 const SALT_ROUNDS = 10;
 
-function daysAgoUtc(daysAgo: number): Date {
-  const now = new Date();
-  return new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - daysAgo),
-  );
+interface ReadingSeed {
+  date: Date;
+  slot: ReadingSlot;
+  value: number;
 }
 
-function prevMonthUtc(day: number): Date {
-  const now = new Date();
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, day));
-  return d;
-}
-
-interface PatientSeed {
+interface PatientProfile {
   name: string;
   email: string;
-  readings: Array<{ date: Date; slot: ReadingSlot; value: number }>;
+  baseline: number;
+  variance: number;
+}
+
+const ALL_SLOTS: ReadingSlot[] = [
+  ReadingSlot.MORNING_FASTING,
+  ReadingSlot.AFTER_BREAKFAST,
+  ReadingSlot.AFTER_LUNCH,
+  ReadingSlot.AFTER_DINNER,
+];
+
+const SLOT_OFFSET: Record<ReadingSlot, number> = {
+  [ReadingSlot.MORNING_FASTING]: -12,
+  [ReadingSlot.AFTER_BREAKFAST]: 22,
+  [ReadingSlot.AFTER_LUNCH]: 34,
+  [ReadingSlot.AFTER_DINNER]: 26,
+};
+
+/**
+ * Generates deterministic readings across the current month and past 3 months,
+ * never exceeding today's UTC calendar date.
+ */
+function buildThreeMonthReadings(
+  baseline: number,
+  variance: number,
+  seedOffset: number,
+): ReadingSeed[] {
+  const now = new Date();
+  const todayUtc = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  const readings: ReadingSeed[] = [];
+
+  for (let monthsAgo = 0; monthsAgo <= 3; monthsAgo++) {
+    const targetMonth = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 1),
+    );
+    const year = targetMonth.getUTCFullYear();
+    const month = targetMonth.getUTCMonth();
+    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+    const sampleDays = [2, 5, 9, 12, 15, 19, 23, 27];
+    for (const day of sampleDays) {
+      if (day > daysInMonth) continue;
+      const date = new Date(Date.UTC(year, month, day));
+      if (date > todayUtc) continue;
+
+      // Pick 2-3 slots per sampled day deterministically
+      const slotsForDay = ALL_SLOTS.filter(
+        (_, idx) => (day + idx + seedOffset) % 2 === 0 || idx === 0,
+      ).slice(0, 3);
+
+      for (const slot of slotsForDay) {
+        const wave = ((day * 7 + monthsAgo * 13 + seedOffset * 5) % (variance * 2)) - variance;
+        const raw = baseline + SLOT_OFFSET[slot] + wave;
+        const value = Math.max(52, Math.min(320, raw));
+        readings.push({ date, slot, value });
+      }
+    }
+  }
+
+  // Ensure today has readings for immediate Daily schedule visibility
+  readings.push(
+    { date: todayUtc, slot: ReadingSlot.MORNING_FASTING, value: Math.max(58, baseline - 8) },
+    { date: todayUtc, slot: ReadingSlot.AFTER_BREAKFAST, value: baseline + 24 },
+  );
+
+  // Deduplicate by (date, slot) in case today overlapped a sample day
+  const unique = new Map<string, ReadingSeed>();
+  for (const r of readings) {
+    unique.set(`${r.date.toISOString().slice(0, 10)}:${r.slot}`, r);
+  }
+  return Array.from(unique.values());
 }
 
 async function main(): Promise<void> {
@@ -38,97 +104,41 @@ async function main(): Promise<void> {
     },
   });
 
-  const patients: PatientSeed[] = [
-    {
-      name: "Demo Patient",
-      email: "demo@sweety.app",
-      readings: [
-        { date: prevMonthUtc(3), slot: ReadingSlot.MORNING_FASTING, value: 98 },
-        { date: prevMonthUtc(3), slot: ReadingSlot.AFTER_BREAKFAST, value: 142 },
-        { date: prevMonthUtc(10), slot: ReadingSlot.MORNING_FASTING, value: 105 },
-        { date: prevMonthUtc(10), slot: ReadingSlot.AFTER_LUNCH, value: 164 },
-        { date: prevMonthUtc(18), slot: ReadingSlot.AFTER_DINNER, value: 151 },
-        { date: prevMonthUtc(25), slot: ReadingSlot.MORNING_FASTING, value: 94 },
-        { date: prevMonthUtc(25), slot: ReadingSlot.AFTER_DINNER, value: 138 },
-        { date: daysAgoUtc(22), slot: ReadingSlot.MORNING_FASTING, value: 102 },
-        { date: daysAgoUtc(14), slot: ReadingSlot.AFTER_LUNCH, value: 148 },
-        { date: daysAgoUtc(7), slot: ReadingSlot.MORNING_FASTING, value: 95 },
-        { date: daysAgoUtc(3), slot: ReadingSlot.AFTER_DINNER, value: 132 },
-        { date: daysAgoUtc(0), slot: ReadingSlot.MORNING_FASTING, value: 96 },
-        { date: daysAgoUtc(0), slot: ReadingSlot.AFTER_BREAKFAST, value: 134 },
-        { date: daysAgoUtc(0), slot: ReadingSlot.AFTER_LUNCH, value: 149 },
-      ],
-    },
-    {
-      name: "Aarav Mehta",
-      email: "aarav.mehta@sweety.app",
-      readings: [
-        { date: prevMonthUtc(5), slot: ReadingSlot.MORNING_FASTING, value: 112 },
-        { date: prevMonthUtc(12), slot: ReadingSlot.AFTER_LUNCH, value: 178 },
-        { date: prevMonthUtc(20), slot: ReadingSlot.AFTER_DINNER, value: 165 },
-        { date: daysAgoUtc(20), slot: ReadingSlot.MORNING_FASTING, value: 108 },
-        { date: daysAgoUtc(10), slot: ReadingSlot.AFTER_BREAKFAST, value: 156 },
-        { date: daysAgoUtc(4), slot: ReadingSlot.AFTER_LUNCH, value: 172 },
-        { date: daysAgoUtc(0), slot: ReadingSlot.MORNING_FASTING, value: 104 },
-      ],
-    },
-    {
-      name: "Priya Menon",
-      email: "priya.menon@sweety.app",
-      readings: [
-        { date: prevMonthUtc(4), slot: ReadingSlot.MORNING_FASTING, value: 66 },
-        { date: prevMonthUtc(15), slot: ReadingSlot.AFTER_BREAKFAST, value: 118 },
-        { date: daysAgoUtc(12), slot: ReadingSlot.MORNING_FASTING, value: 68 },
-        { date: daysAgoUtc(5), slot: ReadingSlot.AFTER_LUNCH, value: 124 },
-        { date: daysAgoUtc(1), slot: ReadingSlot.AFTER_DINNER, value: 116 },
-        { date: daysAgoUtc(0), slot: ReadingSlot.MORNING_FASTING, value: 74 },
-      ],
-    },
-    {
-      name: "Rohan Kapoor",
-      email: "rohan.kapoor@sweety.app",
-      readings: [
-        { date: prevMonthUtc(8), slot: ReadingSlot.MORNING_FASTING, value: 128 },
-        { date: prevMonthUtc(19), slot: ReadingSlot.AFTER_DINNER, value: 194 },
-        { date: daysAgoUtc(18), slot: ReadingSlot.AFTER_LUNCH, value: 186 },
-        { date: daysAgoUtc(9), slot: ReadingSlot.MORNING_FASTING, value: 121 },
-        { date: daysAgoUtc(2), slot: ReadingSlot.AFTER_BREAKFAST, value: 168 },
-        { date: daysAgoUtc(0), slot: ReadingSlot.AFTER_LUNCH, value: 182 },
-      ],
-    },
-    {
-      name: "Ananya Iyer",
-      email: "ananya.iyer@sweety.app",
-      readings: [
-        { date: prevMonthUtc(2), slot: ReadingSlot.MORNING_FASTING, value: 92 },
-        { date: prevMonthUtc(14), slot: ReadingSlot.AFTER_BREAKFAST, value: 129 },
-        { date: daysAgoUtc(11), slot: ReadingSlot.AFTER_LUNCH, value: 136 },
-        { date: daysAgoUtc(6), slot: ReadingSlot.MORNING_FASTING, value: 89 },
-        { date: daysAgoUtc(0), slot: ReadingSlot.MORNING_FASTING, value: 91 },
-        { date: daysAgoUtc(0), slot: ReadingSlot.AFTER_BREAKFAST, value: 126 },
-      ],
-    },
+  const profiles: PatientProfile[] = [
+    { name: "Demo Patient", email: "demo@sweety.app", baseline: 108, variance: 22 },
+    { name: "Aarav Mehta", email: "aarav.mehta@sweety.app", baseline: 124, variance: 28 },
+    { name: "Priya Menon", email: "priya.menon@sweety.app", baseline: 82, variance: 20 },
+    { name: "Rohan Kapoor", email: "rohan.kapoor@sweety.app", baseline: 138, variance: 30 },
+    { name: "Ananya Iyer", email: "ananya.iyer@sweety.app", baseline: 98, variance: 16 },
   ];
 
-  for (const p of patients) {
+  let totalReadings = 0;
+
+  for (const [index, profile] of profiles.entries()) {
     const user = await prisma.user.upsert({
-      where: { email: p.email },
+      where: { email: profile.email },
       update: {
-        name: p.name,
+        name: profile.name,
         role: Role.PATIENT,
         doctorId: doctor.id,
         passwordHash,
       },
       create: {
-        name: p.name,
-        email: p.email,
+        name: profile.name,
+        email: profile.email,
         role: Role.PATIENT,
         doctorId: doctor.id,
         passwordHash,
       },
     });
 
-    for (const r of p.readings) {
+    const readings = buildThreeMonthReadings(
+      profile.baseline,
+      profile.variance,
+      index + 1,
+    );
+
+    for (const r of readings) {
       await prisma.reading.upsert({
         where: {
           userId_date_slot: {
@@ -146,10 +156,13 @@ async function main(): Promise<void> {
         },
       });
     }
+
+    await invalidateUserReports(user.id);
+    totalReadings += readings.length;
   }
 
   console.log(
-    `Seeded doctor ${doctor.email} with ${patients.length} assigned patients (password: Password123!).`,
+    `Seeded doctor ${doctor.email} with ${profiles.length} patients and ${totalReadings} readings across the last 3+ months.`,
   );
 }
 
@@ -159,5 +172,6 @@ main()
     process.exit(1);
   })
   .finally(async () => {
+    await closeRedis();
     await prisma.$disconnect();
   });
