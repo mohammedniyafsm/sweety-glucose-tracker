@@ -20,5 +20,7 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/
 
-# Gravitas local state if any
+# Gravitas & agent local files
 .gravitas/
+.agents/
+skills-lock.json
