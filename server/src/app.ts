@@ -2,6 +2,7 @@ import cors from "cors";
 import express from "express";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { authRouter } from "./routes/auth.js";
+import { readingsRouter } from "./routes/readings.js";
 
 /**
  * Creates the configured Express application without binding a network port.
@@ -18,6 +19,7 @@ export function createApp(): express.Express {
   });
 
   app.use("/api/auth", authRouter);
+  app.use("/api/readings", readingsRouter);
 
   app.use(errorHandler);
   return app;
