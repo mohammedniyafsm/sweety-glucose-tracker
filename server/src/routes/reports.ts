@@ -3,6 +3,7 @@ import { getTodayIsoDate, parseIsoDateOnly } from "../lib/dateUtils.js";
 import { HttpError } from "../lib/errors.js";
 import { prisma } from "../lib/prisma.js";
 import { serializeReading } from "../lib/readingValidation.js";
+import { getCachedReport, setCachedReport } from "../lib/redis.js";
 import { computeReportRanges, summarizeValues } from "../lib/reportUtils.js";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
 
@@ -20,6 +21,13 @@ reportsRouter.get("/", async (req: AuthenticatedRequest, res: Response, next) =>
     const selectedDate = parseIsoDateOnly(rawDate);
     if (!selectedDate) {
       throw new HttpError(400, "Invalid date parameter (expected YYYY-MM-DD).");
+    }
+
+    const cached = await getCachedReport<Record<string, unknown>>(userId, rawDate);
+    if (cached) {
+      res.setHeader("X-Cache", "HIT");
+      res.json(cached);
+      return;
     }
 
     const ranges = computeReportRanges(selectedDate);
@@ -54,7 +62,7 @@ reportsRouter.get("/", async (req: AuthenticatedRequest, res: Response, next) =>
       }),
     ]);
 
-    res.json({
+    const payload = {
       selectedDate: rawDate,
       daily: {
         ...summarizeValues(
@@ -80,7 +88,11 @@ reportsRouter.get("/", async (req: AuthenticatedRequest, res: Response, next) =>
         ),
         readings: monthlyReadings.map(serializeReading),
       },
-    });
+    };
+
+    await setCachedReport(userId, rawDate, payload);
+    res.setHeader("X-Cache", "MISS");
+    res.json(payload);
   } catch (err) {
     next(err);
   }

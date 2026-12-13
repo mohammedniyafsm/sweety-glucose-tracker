@@ -3,3 +3,4 @@ allowBuilds:
   bcrypt: true
   prisma: true
   "@prisma/engines": true
+  msgpackr-extract: false

@@ -7,6 +7,7 @@ import {
   serializeReading,
   validateReadingInput,
 } from "../lib/readingValidation.js";
+import { invalidateUserReports } from "../lib/redis.js";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/auth.js";
 
 const MAX_READINGS_PER_DAY = 4;
@@ -101,6 +102,7 @@ readingsRouter.post("/", async (req: AuthenticatedRequest, res: Response, next) 
       },
     });
 
+    await invalidateUserReports(userId);
     res.status(201).json({ reading: serializeReading(created) });
   } catch (err) {
     next(err);
@@ -132,6 +134,7 @@ readingsRouter.put("/:id", async (req: AuthenticatedRequest, res: Response, next
       },
     });
 
+    await invalidateUserReports(userId);
     res.json({ reading: serializeReading(updated) });
   } catch (err) {
     next(err);
@@ -152,6 +155,7 @@ readingsRouter.delete("/:id", async (req: AuthenticatedRequest, res: Response, n
     }
 
     await prisma.reading.delete({ where: { id } });
+    await invalidateUserReports(userId);
     res.status(204).send();
   } catch (err) {
     next(err);
