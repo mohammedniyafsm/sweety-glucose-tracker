@@ -46,11 +46,11 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
       <div className="card auth-card">
         <div className="brand-header">
           <div className="brand-inline">
-            <span className="brand-mark" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-              </svg>
-            </span>
+            <img
+              src="/sweety-logo.svg"
+              alt="Sweety logo"
+              className="brand-logo"
+            />
             <span className="brand-name">Sweety</span>
           </div>
           <h1>Blood glucose logbook</h1>

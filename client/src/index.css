@@ -107,6 +107,15 @@ p {
   flex-shrink: 0;
 }
 
+.brand-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
 .brand-name {
   font-size: 0.95rem;
   font-weight: 600;
