@@ -142,9 +142,9 @@ Open **`http://localhost:5173`** in your browser. On the login page, click **"Us
 
 ---
 
-### Option B: Run Everything with Docker Compose
+### Option B: Run Everything with One Docker Command
 
-To build and start PostgreSQL, Redis, the API server (`:3000`), and the Nginx-served React client (`:8080`) in containers:
+To build and start **PostgreSQL, Redis, API server (`:3000`), BullMQ reminder worker, and the React client (`:8080`)** with a single command:
 ```bash
 docker compose up --build
 ```
