@@ -79,10 +79,14 @@ export function ReadingForm({
   }
 
   return (
-    <section className="card">
+    <section className={editingReading ? "card editing-card" : "card"}>
       <div className="card-header">
         <h2>{editingReading ? "Edit reading" : "Record glucose reading"}</h2>
-        <span className="muted small">40–600 mg/dl</span>
+        {editingReading ? (
+          <span className="editing-pill">Editing</span>
+        ) : (
+          <span className="muted small">40–600 mg/dl</span>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="stack-sm" noValidate>
@@ -119,6 +123,7 @@ export function ReadingForm({
             aria-label="Glucose (mg/dl)"
             placeholder="e.g. 115"
             value={value}
+            autoFocus={Boolean(editingReading)}
             onChange={(e) => setValue(e.target.value)}
           />
         </label>

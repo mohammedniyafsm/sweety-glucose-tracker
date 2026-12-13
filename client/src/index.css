@@ -206,6 +206,20 @@ p {
   box-shadow: var(--shadow-sm);
 }
 
+.editing-card {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.editing-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .card-header {
   display: flex;
   align-items: baseline;

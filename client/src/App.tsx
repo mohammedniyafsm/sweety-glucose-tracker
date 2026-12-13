@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { api, getStoredToken, setStoredToken } from "./api";
 import { AuthForm } from "./components/AuthForm";
@@ -32,6 +32,7 @@ export function App() {
   });
   const [loadingReadings, setLoadingReadings] = useState(false);
   const [editingReading, setEditingReading] = useState<Reading | null>(null);
+  const formContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [selectedDate, setSelectedDate] = useState<string>(getTodayIso());
   const [reports, setReports] = useState<ReportsResponse | null>(null);
@@ -131,6 +132,14 @@ export function App() {
     }
   }
 
+  function handleStartEdit(reading: Reading) {
+    setEditingReading(reading);
+    formContainerRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  }
+
   function handleDateChange(nextDate: string) {
     setSelectedDate(nextDate);
     setReports(null);
@@ -208,7 +217,7 @@ export function App() {
             )}
 
             <div className="dashboard-grid">
-              <div className="stack">
+              <div className="stack" ref={formContainerRef}>
                 <ReadingForm
                   key={editingReading ? `edit-${editingReading.id}` : "create"}
                   editingReading={editingReading}
@@ -234,7 +243,7 @@ export function App() {
               pagination={pagination}
               loading={loadingReadings}
               onPageChange={(page) => void loadReadings(page)}
-              onEdit={setEditingReading}
+              onEdit={handleStartEdit}
               onDelete={(id) => void handleDeleteReading(id)}
             />
           </main>

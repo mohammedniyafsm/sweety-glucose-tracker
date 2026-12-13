@@ -97,4 +97,41 @@ describe("ReadingForm", () => {
       }),
     );
   });
+
+  it("pre-fills fields in edit mode and submits updated reading", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const onCancelEdit = vi.fn();
+
+    render(
+      <ReadingForm
+        editingReading={{
+          id: 7,
+          date: "2026-10-15",
+          slot: "After dinner",
+          value: 155,
+          createdAt: "2026-10-15T10:00:00.000Z",
+          updatedAt: "2026-10-15T10:00:00.000Z",
+        }}
+        onCancelEdit={onCancelEdit}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const valueInput = screen.getByLabelText(/glucose \(mg\/dl\)/i);
+    expect(valueInput).toHaveValue(155);
+
+    await user.clear(valueInput);
+    await user.type(valueInput, "138");
+    await user.click(screen.getByRole("button", { name: /update reading/i }));
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      date: "2026-10-15",
+      slot: "After dinner",
+      value: 138,
+    });
+
+    await user.click(screen.getByRole("button", { name: /cancel/i }));
+    expect(onCancelEdit).toHaveBeenCalledTimes(1);
+  });
 });
