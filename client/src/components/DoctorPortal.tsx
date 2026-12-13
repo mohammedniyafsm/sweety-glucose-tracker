@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { AssignedPatient, ReportsResponse } from "../types";
 import { DailySlotChecklist, ReportsSection } from "./ReportsSection";
@@ -10,6 +10,7 @@ interface DoctorPortalProps {
 
 export function DoctorPortal({ selectedDate, onDateChange }: DoctorPortalProps) {
   const [patients, setPatients] = useState<AssignedPatient[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
   const [loadingPatients, setLoadingPatients] = useState(true);
   const [selectedPatientId, setSelectedPatientId] = useState<number | null>(null);
   const [reports, setReports] = useState<ReportsResponse | null>(null);
@@ -64,6 +65,15 @@ export function DoctorPortal({ selectedDate, onDateChange }: DoctorPortalProps) 
     };
   }, [selectedPatientId, selectedDate]);
 
+  const filteredPatients = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return patients;
+    return patients.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q),
+    );
+  }, [patients, searchQuery]);
+
   function handleSelectPatient(id: number) {
     if (id === selectedPatientId) return;
     setSelectedPatientId(id);
@@ -90,19 +100,35 @@ export function DoctorPortal({ selectedDate, onDateChange }: DoctorPortalProps) 
           <section className="card">
             <div className="card-header">
               <h2>Assigned patients</h2>
-              <span className="muted small tabular">{patients.length}</span>
+              <span className="muted small tabular">
+                {filteredPatients.length} / {patients.length}
+              </span>
             </div>
+
+            <input
+              type="search"
+              className="search-input"
+              aria-label="Search assigned patients"
+              placeholder="Search patient by name or email..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
 
             {loadingPatients ? (
               <div className="stack-sm">
                 <span className="skeleton skeleton-line" style={{ height: "44px" }} />
                 <span className="skeleton skeleton-line" style={{ height: "44px" }} />
+                <span className="skeleton skeleton-line" style={{ height: "44px" }} />
               </div>
-            ) : patients.length === 0 ? (
-              <p className="empty-state">No patients assigned to you yet.</p>
+            ) : filteredPatients.length === 0 ? (
+              <p className="empty-state">
+                {patients.length === 0
+                  ? "No patients assigned to you yet."
+                  : "No matching patients found."}
+              </p>
             ) : (
               <ul className="patient-list">
-                {patients.map((p) => {
+                {filteredPatients.map((p) => {
                   const active = p.id === selectedPatientId;
                   return (
                     <li key={p.id}>

@@ -5,8 +5,23 @@ import { prisma } from "../src/lib/prisma.js";
 
 const SALT_ROUNDS = 10;
 
-function utcDate(year: number, monthIndex: number, day: number): Date {
-  return new Date(Date.UTC(year, monthIndex, day));
+function daysAgoUtc(daysAgo: number): Date {
+  const now = new Date();
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - daysAgo),
+  );
+}
+
+function prevMonthUtc(day: number): Date {
+  const now = new Date();
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, day));
+  return d;
+}
+
+interface PatientSeed {
+  name: string;
+  email: string;
+  readings: Array<{ date: Date; slot: ReadingSlot; value: number }>;
 }
 
 async function main(): Promise<void> {
@@ -23,80 +38,118 @@ async function main(): Promise<void> {
     },
   });
 
-  const demoEmail = "demo@sweety.app";
-  const user = await prisma.user.upsert({
-    where: { email: demoEmail },
-    update: {
+  const patients: PatientSeed[] = [
+    {
       name: "Demo Patient",
-      role: Role.PATIENT,
-      doctorId: doctor.id,
-      passwordHash,
+      email: "demo@sweety.app",
+      readings: [
+        { date: prevMonthUtc(3), slot: ReadingSlot.MORNING_FASTING, value: 98 },
+        { date: prevMonthUtc(3), slot: ReadingSlot.AFTER_BREAKFAST, value: 142 },
+        { date: prevMonthUtc(10), slot: ReadingSlot.MORNING_FASTING, value: 105 },
+        { date: prevMonthUtc(10), slot: ReadingSlot.AFTER_LUNCH, value: 164 },
+        { date: prevMonthUtc(18), slot: ReadingSlot.AFTER_DINNER, value: 151 },
+        { date: prevMonthUtc(25), slot: ReadingSlot.MORNING_FASTING, value: 94 },
+        { date: prevMonthUtc(25), slot: ReadingSlot.AFTER_DINNER, value: 138 },
+        { date: daysAgoUtc(22), slot: ReadingSlot.MORNING_FASTING, value: 102 },
+        { date: daysAgoUtc(14), slot: ReadingSlot.AFTER_LUNCH, value: 148 },
+        { date: daysAgoUtc(7), slot: ReadingSlot.MORNING_FASTING, value: 95 },
+        { date: daysAgoUtc(3), slot: ReadingSlot.AFTER_DINNER, value: 132 },
+        { date: daysAgoUtc(0), slot: ReadingSlot.MORNING_FASTING, value: 96 },
+        { date: daysAgoUtc(0), slot: ReadingSlot.AFTER_BREAKFAST, value: 134 },
+        { date: daysAgoUtc(0), slot: ReadingSlot.AFTER_LUNCH, value: 149 },
+      ],
     },
-    create: {
-      name: "Demo Patient",
-      email: demoEmail,
-      role: Role.PATIENT,
-      doctorId: doctor.id,
-      passwordHash,
+    {
+      name: "Aarav Mehta",
+      email: "aarav.mehta@sweety.app",
+      readings: [
+        { date: prevMonthUtc(5), slot: ReadingSlot.MORNING_FASTING, value: 112 },
+        { date: prevMonthUtc(12), slot: ReadingSlot.AFTER_LUNCH, value: 178 },
+        { date: prevMonthUtc(20), slot: ReadingSlot.AFTER_DINNER, value: 165 },
+        { date: daysAgoUtc(20), slot: ReadingSlot.MORNING_FASTING, value: 108 },
+        { date: daysAgoUtc(10), slot: ReadingSlot.AFTER_BREAKFAST, value: 156 },
+        { date: daysAgoUtc(4), slot: ReadingSlot.AFTER_LUNCH, value: 172 },
+        { date: daysAgoUtc(0), slot: ReadingSlot.MORNING_FASTING, value: 104 },
+      ],
     },
-  });
-
-  const now = new Date();
-  const y = now.getUTCFullYear();
-  const m = now.getUTCMonth();
-  const today = now.getUTCDate();
-
-  const prevMonthDate = new Date(Date.UTC(y, m - 1, 1));
-  const py = prevMonthDate.getUTCFullYear();
-  const pm = prevMonthDate.getUTCMonth();
-
-  const sampleReadings: Array<{ date: Date; slot: ReadingSlot; value: number }> = [
-    // Previous month sample readings (for Monthly report)
-    { date: utcDate(py, pm, 3), slot: ReadingSlot.MORNING_FASTING, value: 98 },
-    { date: utcDate(py, pm, 3), slot: ReadingSlot.AFTER_BREAKFAST, value: 142 },
-    { date: utcDate(py, pm, 10), slot: ReadingSlot.MORNING_FASTING, value: 105 },
-    { date: utcDate(py, pm, 10), slot: ReadingSlot.AFTER_LUNCH, value: 164 },
-    { date: utcDate(py, pm, 18), slot: ReadingSlot.AFTER_DINNER, value: 151 },
-    { date: utcDate(py, pm, 25), slot: ReadingSlot.MORNING_FASTING, value: 94 },
-    { date: utcDate(py, pm, 25), slot: ReadingSlot.AFTER_DINNER, value: 138 },
+    {
+      name: "Priya Menon",
+      email: "priya.menon@sweety.app",
+      readings: [
+        { date: prevMonthUtc(4), slot: ReadingSlot.MORNING_FASTING, value: 66 },
+        { date: prevMonthUtc(15), slot: ReadingSlot.AFTER_BREAKFAST, value: 118 },
+        { date: daysAgoUtc(12), slot: ReadingSlot.MORNING_FASTING, value: 68 },
+        { date: daysAgoUtc(5), slot: ReadingSlot.AFTER_LUNCH, value: 124 },
+        { date: daysAgoUtc(1), slot: ReadingSlot.AFTER_DINNER, value: 116 },
+        { date: daysAgoUtc(0), slot: ReadingSlot.MORNING_FASTING, value: 74 },
+      ],
+    },
+    {
+      name: "Rohan Kapoor",
+      email: "rohan.kapoor@sweety.app",
+      readings: [
+        { date: prevMonthUtc(8), slot: ReadingSlot.MORNING_FASTING, value: 128 },
+        { date: prevMonthUtc(19), slot: ReadingSlot.AFTER_DINNER, value: 194 },
+        { date: daysAgoUtc(18), slot: ReadingSlot.AFTER_LUNCH, value: 186 },
+        { date: daysAgoUtc(9), slot: ReadingSlot.MORNING_FASTING, value: 121 },
+        { date: daysAgoUtc(2), slot: ReadingSlot.AFTER_BREAKFAST, value: 168 },
+        { date: daysAgoUtc(0), slot: ReadingSlot.AFTER_LUNCH, value: 182 },
+      ],
+    },
+    {
+      name: "Ananya Iyer",
+      email: "ananya.iyer@sweety.app",
+      readings: [
+        { date: prevMonthUtc(2), slot: ReadingSlot.MORNING_FASTING, value: 92 },
+        { date: prevMonthUtc(14), slot: ReadingSlot.AFTER_BREAKFAST, value: 129 },
+        { date: daysAgoUtc(11), slot: ReadingSlot.AFTER_LUNCH, value: 136 },
+        { date: daysAgoUtc(6), slot: ReadingSlot.MORNING_FASTING, value: 89 },
+        { date: daysAgoUtc(0), slot: ReadingSlot.MORNING_FASTING, value: 91 },
+        { date: daysAgoUtc(0), slot: ReadingSlot.AFTER_BREAKFAST, value: 126 },
+      ],
+    },
   ];
 
-  // Current month readings up to today (for Daily and Month-to-date reports)
-  if (today >= 2) {
-    sampleReadings.push(
-      { date: utcDate(y, m, 1), slot: ReadingSlot.MORNING_FASTING, value: 101 },
-      { date: utcDate(y, m, 1), slot: ReadingSlot.AFTER_BREAKFAST, value: 136 },
-      { date: utcDate(y, m, 1), slot: ReadingSlot.AFTER_LUNCH, value: 158 },
-    );
-  }
+  for (const p of patients) {
+    const user = await prisma.user.upsert({
+      where: { email: p.email },
+      update: {
+        name: p.name,
+        role: Role.PATIENT,
+        doctorId: doctor.id,
+        passwordHash,
+      },
+      create: {
+        name: p.name,
+        email: p.email,
+        role: Role.PATIENT,
+        doctorId: doctor.id,
+        passwordHash,
+      },
+    });
 
-  sampleReadings.push(
-    { date: utcDate(y, m, today), slot: ReadingSlot.MORNING_FASTING, value: 96 },
-    { date: utcDate(y, m, today), slot: ReadingSlot.AFTER_BREAKFAST, value: 134 },
-    { date: utcDate(y, m, today), slot: ReadingSlot.AFTER_LUNCH, value: 149 },
-  );
-
-  for (const r of sampleReadings) {
-    await prisma.reading.upsert({
-      where: {
-        userId_date_slot: {
+    for (const r of p.readings) {
+      await prisma.reading.upsert({
+        where: {
+          userId_date_slot: {
+            userId: user.id,
+            date: r.date,
+            slot: r.slot,
+          },
+        },
+        update: { value: r.value },
+        create: {
           userId: user.id,
           date: r.date,
           slot: r.slot,
+          value: r.value,
         },
-      },
-      update: { value: r.value },
-      create: {
-        userId: user.id,
-        date: r.date,
-        slot: r.slot,
-        value: r.value,
-      },
-    });
+      });
+    }
   }
 
   console.log(
-    `Seeded user ${user.email} (password: Password123!) with ${sampleReadings.length} readings.`,
+    `Seeded doctor ${doctor.email} with ${patients.length} assigned patients (password: Password123!).`,
   );
 }
 

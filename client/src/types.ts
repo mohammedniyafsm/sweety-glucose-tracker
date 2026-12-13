@@ -54,4 +54,13 @@ export interface ReportsResponse {
   daily: ReportSummary;
   monthToDate: ReportSummary;
   monthly: ReportSummary;
+  last15Days: ReportSummary;
+  last30Days: ReportSummary;
+}
+
+export interface ReadingFilters {
+  date: string;
+  month: string;
+  range: "" | "15d" | "30d";
+  status: "" | "low" | "normal" | "elevated";
 }

@@ -1,6 +1,6 @@
 import { Router, type Response } from "express";
 import { SLOT_ENUM_TO_LABEL } from "../constants/slots.js";
-import { parseIsoDateOnly } from "../lib/dateUtils.js";
+import { getTodayIsoDate, parseIsoDateOnly } from "../lib/dateUtils.js";
 import { HttpError } from "../lib/errors.js";
 import { prisma } from "../lib/prisma.js";
 import {
@@ -48,18 +48,56 @@ readingsRouter.get("/", async (req: AuthenticatedRequest, res: Response, next) =
     const limit = Math.min(100, Math.max(1, rawLimit));
 
     const dateQuery = typeof req.query.date === "string" ? req.query.date.trim() : "";
-    let dateFilter: Date | undefined;
+    const monthQuery = typeof req.query.month === "string" ? req.query.month.trim() : "";
+    const rangeQuery = typeof req.query.range === "string" ? req.query.range.trim() : "";
+    const statusQuery = typeof req.query.status === "string" ? req.query.status.trim() : "";
+
+    let dateFilter: Date | { gte: Date; lte: Date } | undefined;
     if (dateQuery) {
       const parsed = parseIsoDateOnly(dateQuery);
       if (!parsed) {
         throw new HttpError(400, "Invalid date filter (expected YYYY-MM-DD).");
       }
       dateFilter = parsed;
+    } else if (monthQuery) {
+      if (!/^\d{4}-\d{2}$/.test(monthQuery)) {
+        throw new HttpError(400, "Invalid month filter (expected YYYY-MM).");
+      }
+      const [yStr, mStr] = monthQuery.split("-");
+      const y = Number(yStr);
+      const m = Number(mStr);
+      dateFilter = {
+        gte: new Date(Date.UTC(y, m - 1, 1)),
+        lte: new Date(Date.UTC(y, m, 0)),
+      };
+    } else if (rangeQuery === "15d" || rangeQuery === "30d") {
+      const today = parseIsoDateOnly(getTodayIsoDate())!;
+      const days = rangeQuery === "15d" ? 14 : 29;
+      dateFilter = {
+        gte: new Date(
+          Date.UTC(
+            today.getUTCFullYear(),
+            today.getUTCMonth(),
+            today.getUTCDate() - days,
+          ),
+        ),
+        lte: today,
+      };
+    }
+
+    let valueFilter: { lt?: number; gte?: number; lte?: number; gt?: number } | undefined;
+    if (statusQuery === "low") {
+      valueFilter = { lt: 70 };
+    } else if (statusQuery === "normal") {
+      valueFilter = { gte: 70, lte: 140 };
+    } else if (statusQuery === "elevated") {
+      valueFilter = { gt: 140 };
     }
 
     const where = {
       userId,
       ...(dateFilter ? { date: dateFilter } : {}),
+      ...(valueFilter ? { value: valueFilter } : {}),
     };
 
     const [total, readings] = await Promise.all([

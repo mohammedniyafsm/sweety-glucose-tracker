@@ -1,19 +1,30 @@
 import { getGlucoseStatus } from "../glucoseRange";
-import type { PaginationInfo, Reading } from "../types";
+import type { PaginationInfo, Reading, ReadingFilters } from "../types";
 
 interface ReadingsTableProps {
   readings: Reading[];
   pagination: PaginationInfo;
+  filters: ReadingFilters;
   loading: boolean;
+  onFiltersChange: (next: ReadingFilters) => void;
   onPageChange: (page: number) => void;
   onEdit: (reading: Reading) => void;
   onDelete: (id: number) => void;
 }
 
+const EMPTY_FILTERS: ReadingFilters = {
+  date: "",
+  month: "",
+  range: "",
+  status: "",
+};
+
 export function ReadingsTable({
   readings,
   pagination,
+  filters,
   loading,
+  onFiltersChange,
   onPageChange,
   onEdit,
   onDelete,
@@ -22,13 +33,98 @@ export function ReadingsTable({
     pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
   const endItem = Math.min(pagination.page * pagination.limit, pagination.total);
 
+  const hasFilters = Boolean(
+    filters.date || filters.month || filters.range || filters.status,
+  );
+
   return (
     <section className="card">
       <div className="card-header">
         <h2>Reading logbook</h2>
         <span className="muted small tabular">
-          {pagination.total} total reading{pagination.total === 1 ? "" : "s"}
+          {pagination.total} matching reading{pagination.total === 1 ? "" : "s"}
         </span>
+      </div>
+
+      <div className="filter-bar" aria-label="Filter readings">
+        <label className="field">
+          <span>Specific date</span>
+          <input
+            type="date"
+            value={filters.date}
+            onChange={(e) =>
+              onFiltersChange({
+                ...filters,
+                date: e.target.value,
+                month: "",
+                range: "",
+              })
+            }
+          />
+        </label>
+
+        <label className="field">
+          <span>Month</span>
+          <input
+            type="month"
+            value={filters.month}
+            onChange={(e) =>
+              onFiltersChange({
+                ...filters,
+                month: e.target.value,
+                date: "",
+                range: "",
+              })
+            }
+          />
+        </label>
+
+        <label className="field">
+          <span>Quick range</span>
+          <select
+            value={filters.range}
+            onChange={(e) =>
+              onFiltersChange({
+                ...filters,
+                range: e.target.value as ReadingFilters["range"],
+                date: "",
+                month: "",
+              })
+            }
+          >
+            <option value="">All dates</option>
+            <option value="15d">Last 15 days</option>
+            <option value="30d">Last 30 days</option>
+          </select>
+        </label>
+
+        <label className="field">
+          <span>Glucose range</span>
+          <select
+            value={filters.status}
+            onChange={(e) =>
+              onFiltersChange({
+                ...filters,
+                status: e.target.value as ReadingFilters["status"],
+              })
+            }
+          >
+            <option value="">All levels</option>
+            <option value="normal">In range (70–140)</option>
+            <option value="elevated">Elevated (&gt; 140)</option>
+            <option value="low">Low (&lt; 70)</option>
+          </select>
+        </label>
+
+        {hasFilters && (
+          <button
+            type="button"
+            className="btn secondary"
+            onClick={() => onFiltersChange(EMPTY_FILTERS)}
+          >
+            Clear filters
+          </button>
+        )}
       </div>
 
       {loading ? (
@@ -68,7 +164,9 @@ export function ReadingsTable({
         </div>
       ) : readings.length === 0 ? (
         <p className="empty-state">
-          No readings recorded yet. Use the form above to log your first reading.
+          {hasFilters
+            ? "No readings match the selected filters."
+            : "No readings recorded yet. Use the form above to log your first reading."}
         </p>
       ) : (
         <>

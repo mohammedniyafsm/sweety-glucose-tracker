@@ -1,7 +1,8 @@
+import { useState } from "react";
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ReferenceArea,
   ResponsiveContainer,
   Tooltip,
@@ -18,6 +19,15 @@ interface ReportsSectionProps {
   loading: boolean;
 }
 
+type TrendRangeKey = "last15Days" | "last30Days" | "monthly" | "monthToDate";
+
+const TREND_OPTIONS: Array<{ key: TrendRangeKey; label: string }> = [
+  { key: "last15Days", label: "Last 15 days" },
+  { key: "last30Days", label: "Last 30 days" },
+  { key: "monthly", label: "Previous month" },
+  { key: "monthToDate", label: "Month-to-date" },
+];
+
 function formatDisplayDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   const dt = new Date(Date.UTC(y!, m! - 1, d!));
@@ -25,6 +35,16 @@ function formatDisplayDate(iso: string): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function formatShortDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d!));
+  return dt.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
     timeZone: "UTC",
   });
 }
@@ -177,11 +197,14 @@ export function ReportsSection({
   reports,
   loading,
 }: ReportsSectionProps) {
-  const chartData = (reports?.monthly.readings ?? []).map((r) => ({
-    label: `${r.date.slice(5)}`,
+  const [trendRange, setTrendRange] = useState<TrendRangeKey>("last30Days");
+  const activeSummary = reports?.[trendRange];
+
+  const chartData = (activeSummary?.readings ?? []).map((r) => ({
+    label: formatShortDate(r.date),
+    fullDate: formatDisplayDate(r.date),
     value: r.value,
     slot: r.slot,
-    date: r.date,
   }));
 
   return (
@@ -218,20 +241,37 @@ export function ReportsSection({
       </div>
 
       <div className="card">
-        <div className="card-header">
+        <div className="card-header" style={{ flexWrap: "wrap", alignItems: "center" }}>
           <div>
-            <h3>Previous month trend</h3>
-            {loading || !reports ? (
+            <h3>Glucose trend</h3>
+            {loading || !activeSummary ? (
               <span
                 className="skeleton skeleton-line"
-                style={{ width: "220px", marginTop: "6px" }}
+                style={{ width: "240px", marginTop: "6px" }}
               />
             ) : (
               <span className="muted small tabular">
-                {formatRange(reports.monthly.startDate, reports.monthly.endDate)} ·
-                Target zone 70–140 mg/dl
+                {formatRange(activeSummary.startDate, activeSummary.endDate)}
+                {activeSummary.count > 0
+                  ? ` · Avg ${activeSummary.average?.toFixed(1)} · High ${activeSummary.highest} · Low ${activeSummary.lowest} mg/dl`
+                  : " · Target zone 70–140 mg/dl"}
               </span>
             )}
+          </div>
+
+          <div className="segmented" role="group" aria-label="Trend range">
+            {TREND_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                className={
+                  trendRange === opt.key ? "segmented-btn active" : "segmented-btn"
+                }
+                onClick={() => setTrendRange(opt.key)}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -239,15 +279,21 @@ export function ReportsSection({
           <div className="skeleton skeleton-chart" aria-label="Loading trend chart" />
         ) : chartData.length === 0 ? (
           <p className="empty-state">
-            No readings recorded in the previous month.
+            No readings recorded in this period.
           </p>
         ) : (
-          <div style={{ width: "100%", height: 240 }}>
+          <div style={{ width: "100%", height: 248 }}>
             <ResponsiveContainer>
-              <LineChart
+              <AreaChart
                 data={chartData}
                 margin={{ top: 8, right: 12, bottom: 0, left: -12 }}
               >
+                <defs>
+                  <linearGradient id="glucoseFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#1d4ed8" stopOpacity={0.14} />
+                    <stop offset="95%" stopColor="#1d4ed8" stopOpacity={0.01} />
+                  </linearGradient>
+                </defs>
                 <CartesianGrid
                   strokeDasharray="3 3"
                   stroke="rgba(17, 24, 39, 0.06)"
@@ -255,7 +301,7 @@ export function ReportsSection({
                 <ReferenceArea
                   y1={70}
                   y2={140}
-                  fill="#1d4ed8"
+                  fill="#16a34a"
                   fillOpacity={0.05}
                 />
                 <XAxis
@@ -263,6 +309,7 @@ export function ReportsSection({
                   tick={{ fontSize: 11, fill: "#6b7487" }}
                   axisLine={{ stroke: "rgba(17, 24, 39, 0.1)" }}
                   tickLine={false}
+                  minTickGap={18}
                 />
                 <YAxis
                   domain={[40, "auto"]}
@@ -274,30 +321,41 @@ export function ReportsSection({
                   content={({ active, payload }) => {
                     if (!active || !payload?.length) return null;
                     const item = payload[0]?.payload as {
-                      date: string;
+                      fullDate: string;
                       slot: string;
                       value: number;
                     };
+                    const status = getGlucoseStatus(item.value);
                     return (
                       <div className="chart-tooltip">
-                        <div className="tabular" style={{ fontWeight: 600 }}>
-                          {item.value} mg/dl
+                        <div
+                          className="tabular"
+                          style={{
+                            fontWeight: 600,
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "6px",
+                          }}
+                        >
+                          <span className={`status-dot ${status.status}`} />
+                          {item.value} mg/dl ({status.label})
                         </div>
                         <div className="muted">{item.slot}</div>
-                        <div className="muted tabular">{item.date}</div>
+                        <div className="muted tabular">{item.fullDate}</div>
                       </div>
                     );
                   }}
                 />
-                <Line
+                <Area
                   type="monotone"
                   dataKey="value"
                   stroke="#1d4ed8"
                   strokeWidth={2}
+                  fill="url(#glucoseFill)"
                   dot={{ r: 3.5, fill: "#1d4ed8", strokeWidth: 0 }}
                   activeDot={{ r: 5, fill: "#1e40af" }}
                 />
-              </LineChart>
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         )}

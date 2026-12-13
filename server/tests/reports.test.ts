@@ -111,5 +111,17 @@ describe("Reports utils and API", () => {
       lowest: 90,
       average: 122.5,
     });
+
+    expect(res.body.last15Days).toMatchObject({
+      startDate: "2026-10-01",
+      endDate: "2026-10-15",
+      count: 3,
+    });
+
+    expect(res.body.last30Days).toMatchObject({
+      startDate: "2026-09-16",
+      endDate: "2026-10-15",
+      count: 4,
+    });
   });
 });

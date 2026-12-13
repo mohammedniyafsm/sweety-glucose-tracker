@@ -169,4 +169,20 @@ describe("Readings API", () => {
       .set("Authorization", `Bearer ${tokenA}`);
     expect(deleted.status).toBe(204);
   });
+
+  it("filters readings by month and glucose status", async () => {
+    const byMonth = await request(app)
+      .get("/api/readings?month=2026-10")
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(byMonth.status).toBe(200);
+    expect(byMonth.body.readings.length).toBeGreaterThanOrEqual(1);
+
+    const elevatedOnly = await request(app)
+      .get("/api/readings?month=2026-10&status=elevated")
+      .set("Authorization", `Bearer ${tokenA}`);
+    expect(elevatedOnly.status).toBe(200);
+    for (const r of elevatedOnly.body.readings as Array<{ value: number }>) {
+      expect(r.value).toBeGreaterThan(140);
+    }
+  });
 });

@@ -2,6 +2,7 @@ import type {
   AssignedPatient,
   PaginationInfo,
   Reading,
+  ReadingFilters,
   ReportsResponse,
   User,
   UserRole,
@@ -69,9 +70,17 @@ export const api = {
     return request<{ user: User }>("/api/auth/me");
   },
 
-  listReadings(page = 1, limit = 20) {
+  listReadings(page = 1, limit = 10, filters?: Partial<ReadingFilters>) {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+    });
+    if (filters?.date) params.set("date", filters.date);
+    if (filters?.month) params.set("month", filters.month);
+    if (filters?.range) params.set("range", filters.range);
+    if (filters?.status) params.set("status", filters.status);
     return request<{ readings: Reading[]; pagination: PaginationInfo }>(
-      `/api/readings?page=${page}&limit=${limit}`,
+      `/api/readings?${params.toString()}`,
     );
   },
 

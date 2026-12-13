@@ -9,12 +9,20 @@ import { DailySlotChecklist, ReportsSection } from "./components/ReportsSection"
 import type {
   PaginationInfo,
   Reading,
+  ReadingFilters,
   ReadingSlotLabel,
   ReportsResponse,
   User,
 } from "./types";
 
 const PAGE_SIZE = 10;
+
+const INITIAL_FILTERS: ReadingFilters = {
+  date: "",
+  month: "",
+  range: "",
+  status: "",
+};
 
 function getTodayIso(): string {
   return new Date().toLocaleDateString("en-CA");
@@ -32,6 +40,7 @@ export function App() {
     totalPages: 1,
   });
   const [loadingReadings, setLoadingReadings] = useState(false);
+  const [filters, setFilters] = useState<ReadingFilters>(INITIAL_FILTERS);
   const [editingReading, setEditingReading] = useState<Reading | null>(null);
   const formContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -53,16 +62,19 @@ export function App() {
       .finally(() => setAuthChecked(true));
   }, []);
 
-  const loadReadings = useCallback(async (page: number) => {
-    setLoadingReadings(true);
-    try {
-      const res = await api.listReadings(page, PAGE_SIZE);
-      setReadings(res.readings);
-      setPagination(res.pagination);
-    } finally {
-      setLoadingReadings(false);
-    }
-  }, []);
+  const loadReadings = useCallback(
+    async (page: number, activeFilters: ReadingFilters) => {
+      setLoadingReadings(true);
+      try {
+        const res = await api.listReadings(page, PAGE_SIZE, activeFilters);
+        setReadings(res.readings);
+        setPagination(res.pagination);
+      } finally {
+        setLoadingReadings(false);
+      }
+    },
+    [],
+  );
 
   const loadReports = useCallback(async (date: string) => {
     setLoadingReports(true);
@@ -78,7 +90,10 @@ export function App() {
     if (!user || user.role === "DOCTOR") return;
     let cancelled = false;
 
-    Promise.all([api.listReadings(1, PAGE_SIZE), api.getReports(selectedDate)])
+    Promise.all([
+      api.listReadings(1, PAGE_SIZE, filters),
+      api.getReports(selectedDate),
+    ])
       .then(([readingsRes, reportsRes]) => {
         if (cancelled) return;
         setReadings(readingsRes.readings);
@@ -94,7 +109,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [user, selectedDate]);
+  }, [user, selectedDate, filters]);
 
   async function handleSaveReading(payload: {
     date: string;
@@ -109,7 +124,10 @@ export function App() {
       await api.createReading(payload);
       toast.success("Reading added");
     }
-    await Promise.all([loadReadings(pagination.page), loadReports(selectedDate)]);
+    await Promise.all([
+      loadReadings(pagination.page, filters),
+      loadReports(selectedDate),
+    ]);
   }
 
   async function handleDeleteReading(id: number) {
@@ -124,7 +142,10 @@ export function App() {
         readings.length === 1 && pagination.page > 1
           ? pagination.page - 1
           : pagination.page;
-      await Promise.all([loadReadings(nextPage), loadReports(selectedDate)]);
+      await Promise.all([
+        loadReadings(nextPage, filters),
+        loadReports(selectedDate),
+      ]);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Could not delete reading.";
@@ -249,8 +270,10 @@ export function App() {
                 <ReadingsTable
                   readings={readings}
                   pagination={pagination}
+                  filters={filters}
                   loading={loadingReadings}
-                  onPageChange={(page) => void loadReadings(page)}
+                  onFiltersChange={setFilters}
+                  onPageChange={(page) => void loadReadings(page, filters)}
                   onEdit={handleStartEdit}
                   onDelete={(id) => void handleDeleteReading(id)}
                 />
