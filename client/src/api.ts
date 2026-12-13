@@ -111,13 +111,39 @@ export const api = {
     );
   },
 
-  listDoctorPatients() {
-    return request<{ patients: AssignedPatient[] }>("/api/doctor/patients");
+  listDoctorPatients(search = "", page = 1, limit = 25) {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+    });
+    if (search.trim()) params.set("search", search.trim());
+    return request<{ patients: AssignedPatient[]; pagination: PaginationInfo }>(
+      `/api/doctor/patients?${params.toString()}`,
+    );
   },
 
   getDoctorPatientReports(patientId: number, date: string) {
     return request<{ patient: { id: number; name: string; email: string } } & ReportsResponse>(
       `/api/doctor/patients/${patientId}/reports?date=${encodeURIComponent(date)}`,
+    );
+  },
+
+  getDoctorPatientReadings(
+    patientId: number,
+    page = 1,
+    limit = 10,
+    filters?: Partial<ReadingFilters>,
+  ) {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+    });
+    if (filters?.date) params.set("date", filters.date);
+    if (filters?.month) params.set("month", filters.month);
+    if (filters?.range) params.set("range", filters.range);
+    if (filters?.status) params.set("status", filters.status);
+    return request<{ readings: Reading[]; pagination: PaginationInfo }>(
+      `/api/doctor/patients/${patientId}/readings?${params.toString()}`,
     );
   },
 };

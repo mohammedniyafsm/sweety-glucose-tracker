@@ -83,6 +83,19 @@ describe("Doctor Role API", () => {
       lowest: 108,
       average: 108,
     });
+
+    const readingsRes = await request(app)
+      .get(`/api/doctor/patients/${assignedPatientId}/readings?month=2026-10&status=normal`)
+      .set("Authorization", `Bearer ${doctorToken}`);
+    expect(readingsRes.status).toBe(200);
+    expect(readingsRes.body.readings).toHaveLength(1);
+
+    const searchRes = await request(app)
+      .get("/api/doctor/patients?search=Assigned")
+      .set("Authorization", `Bearer ${doctorToken}`);
+    expect(searchRes.status).toBe(200);
+    expect(searchRes.body.patients).toHaveLength(1);
+    expect(searchRes.body.pagination.total).toBe(1);
   });
 
   it("denies access to unassigned patients and blocks patients from doctor routes", async () => {

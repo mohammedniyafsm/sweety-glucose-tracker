@@ -48,46 +48,32 @@ function buildThreeMonthReadings(
   );
   const readings: ReadingSeed[] = [];
 
-  for (let monthsAgo = 0; monthsAgo <= 3; monthsAgo++) {
-    const targetMonth = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 1),
+  // Seed every day for the past 90 days (3 months) with 2-4 readings/day
+  for (let daysAgo = 0; daysAgo <= 90; daysAgo++) {
+    const date = new Date(
+      Date.UTC(
+        todayUtc.getUTCFullYear(),
+        todayUtc.getUTCMonth(),
+        todayUtc.getUTCDate() - daysAgo,
+      ),
     );
-    const year = targetMonth.getUTCFullYear();
-    const month = targetMonth.getUTCMonth();
-    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 
-    const sampleDays = [2, 5, 9, 12, 15, 19, 23, 27];
-    for (const day of sampleDays) {
-      if (day > daysInMonth) continue;
-      const date = new Date(Date.UTC(year, month, day));
-      if (date > todayUtc) continue;
+    // Put all 4 slots on today, yesterday, and every 3rd day; 2-3 slots otherwise
+    const slotCount =
+      daysAgo <= 1 || daysAgo % 3 === 0 ? 4 : daysAgo % 2 === 0 ? 3 : 2;
+    const slotsForDay = ALL_SLOTS.slice(0, slotCount);
 
-      // Pick 2-3 slots per sampled day deterministically
-      const slotsForDay = ALL_SLOTS.filter(
-        (_, idx) => (day + idx + seedOffset) % 2 === 0 || idx === 0,
-      ).slice(0, 3);
-
-      for (const slot of slotsForDay) {
-        const wave = ((day * 7 + monthsAgo * 13 + seedOffset * 5) % (variance * 2)) - variance;
-        const raw = baseline + SLOT_OFFSET[slot] + wave;
-        const value = Math.max(52, Math.min(320, raw));
-        readings.push({ date, slot, value });
-      }
+    for (const [slotIdx, slot] of slotsForDay.entries()) {
+      const wave =
+        ((daysAgo * 7 + slotIdx * 11 + seedOffset * 5) % (variance * 2)) -
+        variance;
+      const raw = baseline + SLOT_OFFSET[slot] + wave;
+      const value = Math.max(52, Math.min(320, raw));
+      readings.push({ date, slot, value });
     }
   }
 
-  // Ensure today has readings for immediate Daily schedule visibility
-  readings.push(
-    { date: todayUtc, slot: ReadingSlot.MORNING_FASTING, value: Math.max(58, baseline - 8) },
-    { date: todayUtc, slot: ReadingSlot.AFTER_BREAKFAST, value: baseline + 24 },
-  );
-
-  // Deduplicate by (date, slot) in case today overlapped a sample day
-  const unique = new Map<string, ReadingSeed>();
-  for (const r of readings) {
-    unique.set(`${r.date.toISOString().slice(0, 10)}:${r.slot}`, r);
-  }
-  return Array.from(unique.values());
+  return readings;
 }
 
 async function main(): Promise<void> {

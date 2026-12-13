@@ -6,10 +6,11 @@ interface ReadingsTableProps {
   pagination: PaginationInfo;
   filters: ReadingFilters;
   loading: boolean;
+  readOnly?: boolean;
   onFiltersChange: (next: ReadingFilters) => void;
   onPageChange: (page: number) => void;
-  onEdit: (reading: Reading) => void;
-  onDelete: (id: number) => void;
+  onEdit?: (reading: Reading) => void;
+  onDelete?: (id: number) => void;
 }
 
 const EMPTY_FILTERS: ReadingFilters = {
@@ -24,6 +25,7 @@ export function ReadingsTable({
   pagination,
   filters,
   loading,
+  readOnly = false,
   onFiltersChange,
   onPageChange,
   onEdit,
@@ -136,7 +138,7 @@ export function ReadingsTable({
                 <th>Time slot</th>
                 <th>Glucose</th>
                 <th>Status</th>
-                <th>Actions</th>
+                {!readOnly && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -154,9 +156,11 @@ export function ReadingsTable({
                   <td>
                     <span className="skeleton skeleton-line" style={{ width: "74px" }} />
                   </td>
-                  <td>
-                    <span className="skeleton skeleton-line" style={{ width: "104px" }} />
-                  </td>
+                  {!readOnly && (
+                    <td>
+                      <span className="skeleton skeleton-line" style={{ width: "104px" }} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -178,7 +182,7 @@ export function ReadingsTable({
                   <th>Time slot</th>
                   <th>Glucose</th>
                   <th>Status</th>
-                  <th>Actions</th>
+                  {!readOnly && <th>Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -201,22 +205,24 @@ export function ReadingsTable({
                           {range.label}
                         </span>
                       </td>
-                      <td className="actions-cell">
-                        <button
-                          type="button"
-                          className="btn small secondary"
-                          onClick={() => onEdit(r)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="btn small danger"
-                          onClick={() => onDelete(r.id)}
-                        >
-                          Delete
-                        </button>
-                      </td>
+                      {!readOnly && (
+                        <td className="actions-cell">
+                          <button
+                            type="button"
+                            className="btn small secondary"
+                            onClick={() => onEdit?.(r)}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn small danger"
+                            onClick={() => onDelete?.(r.id)}
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

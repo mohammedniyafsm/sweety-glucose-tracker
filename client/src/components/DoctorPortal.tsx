@@ -1,6 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
-import type { AssignedPatient, ReportsResponse } from "../types";
+import type {
+  AssignedPatient,
+  PaginationInfo,
+  Reading,
+  ReadingFilters,
+  ReportsResponse,
+} from "../types";
+import { ReadingsTable } from "./ReadingsTable";
 import { DailySlotChecklist, ReportsSection } from "./ReportsSection";
 
 interface DoctorPortalProps {
@@ -8,83 +15,147 @@ interface DoctorPortalProps {
   onDateChange: (nextDate: string) => void;
 }
 
+const EMPTY_FILTERS: ReadingFilters = {
+  date: "",
+  month: "",
+  range: "",
+  status: "",
+};
+
+const PATIENT_PAGE_SIZE = 25;
+const READING_PAGE_SIZE = 10;
+
 export function DoctorPortal({ selectedDate, onDateChange }: DoctorPortalProps) {
   const [patients, setPatients] = useState<AssignedPatient[]>([]);
+  const [patientPagination, setPatientPagination] = useState<PaginationInfo>({
+    page: 1,
+    limit: PATIENT_PAGE_SIZE,
+    total: 0,
+    totalPages: 1,
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [loadingPatients, setLoadingPatients] = useState(true);
-  const [selectedPatientId, setSelectedPatientId] = useState<number | null>(null);
+
+  const [selectedPatient, setSelectedPatient] = useState<AssignedPatient | null>(
+    null,
+  );
   const [reports, setReports] = useState<ReportsResponse | null>(null);
   const [loadingReports, setLoadingReports] = useState(false);
+
+  const [readings, setReadings] = useState<Reading[]>([]);
+  const [readingsPagination, setReadingsPagination] = useState<PaginationInfo>({
+    page: 1,
+    limit: READING_PAGE_SIZE,
+    total: 0,
+    totalPages: 1,
+  });
+  const [loadingReadings, setLoadingReadings] = useState(false);
+  const [filters, setFilters] = useState<ReadingFilters>(EMPTY_FILTERS);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .listDoctorPatients()
-      .then((res) => {
-        if (cancelled) return;
+  const fetchPatients = useCallback(
+    async (search: string, page: number) => {
+      setLoadingPatients(true);
+      try {
+        const res = await api.listDoctorPatients(
+          search,
+          page,
+          PATIENT_PAGE_SIZE,
+        );
         setPatients(res.patients);
-        if (res.patients[0]) {
-          setSelectedPatientId(res.patients[0].id);
-        }
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load patients.");
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingPatients(false);
-      });
+        setPatientPagination(res.pagination);
+        setSelectedPatient((prev) => prev ?? res.patients[0] ?? null);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to load patients.",
+        );
+      } finally {
+        setLoadingPatients(false);
+      }
+    },
+    [],
+  );
 
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // Debounced server-side patient search (handles 100+ patients cleanly)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void fetchPatients(searchQuery, 1);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [searchQuery, fetchPatients]);
 
+  const selectedPatientId = selectedPatient?.id ?? null;
+
+  // Fetch reports + readings whenever selected patient, date, or filters change
   useEffect(() => {
     if (!selectedPatientId) return;
     let cancelled = false;
 
-    api
-      .getDoctorPatientReports(selectedPatientId, selectedDate)
-      .then((res) => {
+    Promise.all([
+      api.getDoctorPatientReports(selectedPatientId, selectedDate),
+      api.getDoctorPatientReadings(selectedPatientId, 1, READING_PAGE_SIZE, filters),
+    ])
+      .then(([reportsRes, readingsRes]) => {
         if (cancelled) return;
-        setReports(res);
+        setReports(reportsRes);
+        setReadings(readingsRes.readings);
+        setReadingsPagination(readingsRes.pagination);
         setError(null);
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load patient reports.");
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load patient clinical data.",
+        );
       })
       .finally(() => {
-        if (!cancelled) setLoadingReports(false);
+        if (!cancelled) {
+          setLoadingReports(false);
+          setLoadingReadings(false);
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [selectedPatientId, selectedDate]);
+  }, [selectedPatientId, selectedDate, filters]);
 
-  const filteredPatients = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return patients;
-    return patients.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) || p.email.toLowerCase().includes(q),
-    );
-  }, [patients, searchQuery]);
+  async function handleReadingPageChange(page: number) {
+    if (!selectedPatientId) return;
+    setLoadingReadings(true);
+    try {
+      const res = await api.getDoctorPatientReadings(
+        selectedPatientId,
+        page,
+        READING_PAGE_SIZE,
+        filters,
+      );
+      setReadings(res.readings);
+      setReadingsPagination(res.pagination);
+    } finally {
+      setLoadingReadings(false);
+    }
+  }
 
-  function handleSelectPatient(id: number) {
-    if (id === selectedPatientId) return;
-    setSelectedPatientId(id);
+  function handleSelectPatient(patient: AssignedPatient) {
+    if (patient.id === selectedPatientId) return;
+    setSelectedPatient(patient);
     setReports(null);
     setLoadingReports(true);
+    setLoadingReadings(true);
   }
 
   function handleDateUpdate(nextDate: string) {
     setReports(null);
     setLoadingReports(true);
     onDateChange(nextDate);
+  }
+
+  function handleFiltersChange(nextFilters: ReadingFilters) {
+    setLoadingReadings(true);
+    setFilters(nextFilters);
   }
 
   return (
@@ -95,83 +166,136 @@ export function DoctorPortal({ selectedDate, onDateChange }: DoctorPortalProps) 
         </div>
       )}
 
-      <div className="dashboard-grid">
-        <div className="stack">
-          <section className="card">
-            <div className="card-header">
-              <h2>Assigned patients</h2>
-              <span className="muted small tabular">
-                {filteredPatients.length} / {patients.length}
-              </span>
+      <div className="doctor-shell">
+        <aside className="doctor-sidebar card">
+          <div className="card-header">
+            <h2>Patients</h2>
+            <span className="muted small tabular">
+              {patientPagination.total} assigned
+            </span>
+          </div>
+
+          <input
+            type="search"
+            className="search-input"
+            aria-label="Search assigned patients"
+            placeholder="Search name or email..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+
+          {loadingPatients ? (
+            <div className="stack-sm">
+              <span className="skeleton skeleton-line" style={{ height: "48px" }} />
+              <span className="skeleton skeleton-line" style={{ height: "48px" }} />
+              <span className="skeleton skeleton-line" style={{ height: "48px" }} />
             </div>
-
-            <input
-              type="search"
-              className="search-input"
-              aria-label="Search assigned patients"
-              placeholder="Search patient by name or email..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-
-            {loadingPatients ? (
-              <div className="stack-sm">
-                <span className="skeleton skeleton-line" style={{ height: "44px" }} />
-                <span className="skeleton skeleton-line" style={{ height: "44px" }} />
-                <span className="skeleton skeleton-line" style={{ height: "44px" }} />
-              </div>
-            ) : filteredPatients.length === 0 ? (
-              <p className="empty-state">
-                {patients.length === 0
-                  ? "No patients assigned to you yet."
-                  : "No matching patients found."}
-              </p>
-            ) : (
-              <ul className="patient-list">
-                {filteredPatients.map((p) => {
+          ) : patients.length === 0 ? (
+            <p className="empty-state">
+              {searchQuery.trim()
+                ? "No matching patients found."
+                : "No patients assigned to you yet."}
+            </p>
+          ) : (
+            <>
+              <ul className="patient-list patient-scroll">
+                {patients.map((p) => {
                   const active = p.id === selectedPatientId;
                   return (
                     <li key={p.id}>
                       <button
                         type="button"
                         className={active ? "patient-item active" : "patient-item"}
-                        onClick={() => handleSelectPatient(p.id)}
+                        onClick={() => handleSelectPatient(p)}
                       >
-                        <div>
+                        <div className="patient-meta">
                           <div className="patient-name">{p.name}</div>
-                          <div className="muted small">{p.email}</div>
+                          <div className="muted small patient-email">{p.email}</div>
                         </div>
                         <span className="muted small tabular">
-                          {p.readingCount} readings
+                          {p.readingCount}
                         </span>
                       </button>
                     </li>
                   );
                 })}
               </ul>
-            )}
-          </section>
 
-          {selectedPatientId !== null && (
-            <DailySlotChecklist
-              summary={reports?.daily}
-              loading={loadingReports || !reports}
-            />
+              {patientPagination.totalPages > 1 && (
+                <div className="pagination-bar">
+                  <button
+                    type="button"
+                    className="btn small secondary"
+                    disabled={patientPagination.page <= 1}
+                    onClick={() =>
+                      void fetchPatients(searchQuery, patientPagination.page - 1)
+                    }
+                  >
+                    Prev
+                  </button>
+                  <span className="muted small tabular">
+                    {patientPagination.page} / {patientPagination.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn small secondary"
+                    disabled={
+                      patientPagination.page >= patientPagination.totalPages
+                    }
+                    onClick={() =>
+                      void fetchPatients(searchQuery, patientPagination.page + 1)
+                    }
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </aside>
+
+        <div className="stack">
+          {selectedPatient ? (
+            <>
+              <div className="card patient-banner">
+                <div>
+                  <span className="muted small">Selected patient</span>
+                  <h2>{selectedPatient.name}</h2>
+                </div>
+                <span className="muted small tabular">
+                  {selectedPatient.email} · {selectedPatient.readingCount} total readings
+                </span>
+              </div>
+
+              <ReportsSection
+                selectedDate={selectedDate}
+                onDateChange={handleDateUpdate}
+                reports={reports}
+                loading={loadingReports || !reports}
+              />
+
+              <DailySlotChecklist
+                summary={reports?.daily}
+                loading={loadingReports || !reports}
+              />
+
+              <ReadingsTable
+                readings={readings}
+                pagination={readingsPagination}
+                filters={filters}
+                loading={loadingReadings}
+                readOnly
+                onFiltersChange={handleFiltersChange}
+                onPageChange={(page) => void handleReadingPageChange(page)}
+              />
+            </>
+          ) : (
+            <div className="card empty-state">
+              Select an assigned patient from the sidebar to view their clinical
+              reports and reading history.
+            </div>
           )}
         </div>
-
-        {selectedPatientId !== null ? (
-          <ReportsSection
-            selectedDate={selectedDate}
-            onDateChange={handleDateUpdate}
-            reports={reports}
-            loading={loadingReports || !reports}
-          />
-        ) : (
-          <div className="card empty-state">
-            Select an assigned patient to view their clinical glucose reports.
-          </div>
-        )}
       </div>
     </div>
   );

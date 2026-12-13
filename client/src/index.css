@@ -803,6 +803,55 @@ tbody tr {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* Scalable Doctor Sidebar Layout (handles 100+ patients) */
+.doctor-shell {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .doctor-shell {
+    grid-template-columns: 1fr;
+  }
+}
+
+.doctor-sidebar {
+  position: sticky;
+  top: 76px;
+}
+
+@media (max-width: 900px) {
+  .doctor-sidebar {
+    position: static;
+  }
+}
+
+.patient-scroll {
+  max-height: 440px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.patient-meta {
+  min-width: 0;
+}
+
+.patient-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.patient-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .btn,
   .tab,
