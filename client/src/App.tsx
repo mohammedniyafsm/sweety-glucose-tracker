@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Toaster, toast } from "sonner";
 import { api, getStoredToken, setStoredToken } from "./api";
 import { AuthForm } from "./components/AuthForm";
 import { ReadingForm } from "./components/ReadingForm";
@@ -12,6 +13,8 @@ import type {
   User,
 } from "./types";
 
+const PAGE_SIZE = 10;
+
 function getTodayIso(): string {
   return new Date().toLocaleDateString("en-CA");
 }
@@ -23,10 +26,11 @@ export function App() {
   const [readings, setReadings] = useState<Reading[]>([]);
   const [pagination, setPagination] = useState<PaginationInfo>({
     page: 1,
-    limit: 20,
+    limit: PAGE_SIZE,
     total: 0,
     totalPages: 1,
   });
+  const [loadingReadings, setLoadingReadings] = useState(false);
   const [editingReading, setEditingReading] = useState<Reading | null>(null);
 
   const [selectedDate, setSelectedDate] = useState<string>(getTodayIso());
@@ -48,9 +52,14 @@ export function App() {
   }, []);
 
   const loadReadings = useCallback(async (page: number) => {
-    const res = await api.listReadings(page, 20);
-    setReadings(res.readings);
-    setPagination(res.pagination);
+    setLoadingReadings(true);
+    try {
+      const res = await api.listReadings(page, PAGE_SIZE);
+      setReadings(res.readings);
+      setPagination(res.pagination);
+    } finally {
+      setLoadingReadings(false);
+    }
   }, []);
 
   const loadReports = useCallback(async (date: string) => {
@@ -67,7 +76,7 @@ export function App() {
     if (!user) return;
     let cancelled = false;
 
-    Promise.all([api.listReadings(1, 20), api.getReports(selectedDate)])
+    Promise.all([api.listReadings(1, PAGE_SIZE), api.getReports(selectedDate)])
       .then(([readingsRes, reportsRes]) => {
         if (cancelled) return;
         setReadings(readingsRes.readings);
@@ -93,8 +102,10 @@ export function App() {
     if (editingReading) {
       await api.updateReading(editingReading.id, payload);
       setEditingReading(null);
+      toast.success("Reading updated");
     } else {
       await api.createReading(payload);
+      toast.success("Reading added");
     }
     await Promise.all([loadReadings(pagination.page), loadReports(selectedDate)]);
   }
@@ -106,10 +117,23 @@ export function App() {
       if (editingReading?.id === id) {
         setEditingReading(null);
       }
-      await Promise.all([loadReadings(pagination.page), loadReports(selectedDate)]);
+      toast.success("Reading deleted");
+      const nextPage =
+        readings.length === 1 && pagination.page > 1
+          ? pagination.page - 1
+          : pagination.page;
+      await Promise.all([loadReadings(nextPage), loadReports(selectedDate)]);
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : "Could not delete reading.");
+      const message =
+        err instanceof Error ? err.message : "Could not delete reading.";
+      setBannerError(message);
+      toast.error(message);
     }
+  }
+
+  function handleDateChange(nextDate: string) {
+    setSelectedDate(nextDate);
+    setReports(null);
   }
 
   function handleLogout() {
@@ -118,78 +142,105 @@ export function App() {
     setReadings([]);
     setReports(null);
     setEditingReading(null);
-  }
-
-  if (!authChecked) {
-    return <div className="loading-screen">Loading Sweety...</div>;
-  }
-
-  if (!user) {
-    return <AuthForm onSuccess={setUser} />;
+    toast("Signed out");
   }
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="brand-inline">
-            <span className="brand-mark" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
-              </svg>
-            </span>
-            <span className="brand-name">Sweety</span>
-            <span className="brand-divider" aria-hidden="true">/</span>
-            <span className="brand-subtitle">Blood glucose logbook</span>
-          </div>
+    <>
+      <Toaster position="bottom-right" richColors />
 
-          <div className="user-bar">
-            <span className="user-pill">
-              <span className="status-dot normal" aria-hidden="true" />
-              {user.name}
-            </span>
-            <button type="button" className="btn small ghost" onClick={handleLogout}>
-              Log out
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="main-content">
-        {bannerError && (
-          <div className="alert error" role="alert">
-            {bannerError}
-          </div>
-        )}
-
-        <div className="dashboard-grid">
-          <div className="stack">
-            <ReadingForm
-              key={editingReading ? `edit-${editingReading.id}` : "create"}
-              editingReading={editingReading}
-              onCancelEdit={() => setEditingReading(null)}
-              onSubmit={handleSaveReading}
-            />
-            {reports && <DailySlotChecklist summary={reports.daily} />}
-          </div>
-
-          <ReportsSection
-            selectedDate={selectedDate}
-            onDateChange={setSelectedDate}
-            reports={reports}
-            loading={loadingReports}
-          />
-        </div>
-
-        <ReadingsTable
-          readings={readings}
-          pagination={pagination}
-          onPageChange={(page) => void loadReadings(page)}
-          onEdit={setEditingReading}
-          onDelete={(id) => void handleDeleteReading(id)}
+      {!authChecked ? (
+        <div className="loading-screen">Loading Sweety...</div>
+      ) : !user ? (
+        <AuthForm
+          onSuccess={(loggedInUser) => {
+            setUser(loggedInUser);
+            toast.success(`Signed in as ${loggedInUser.name}`);
+          }}
         />
-      </main>
-    </div>
+      ) : (
+        <div className="app-shell">
+          <header className="topbar">
+            <div className="topbar-inner">
+              <div className="brand-inline">
+                <span className="brand-mark" aria-hidden="true">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+                  </svg>
+                </span>
+                <span className="brand-name">Sweety</span>
+                <span className="brand-divider" aria-hidden="true">
+                  /
+                </span>
+                <span className="brand-subtitle">Blood glucose logbook</span>
+              </div>
+
+              <div className="user-bar">
+                <span className="user-pill">
+                  <span className="status-dot normal" aria-hidden="true" />
+                  {user.name}
+                </span>
+                <button
+                  type="button"
+                  className="btn small ghost"
+                  onClick={handleLogout}
+                >
+                  Log out
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <main className="main-content">
+            {bannerError && (
+              <div className="alert error" role="alert">
+                {bannerError}
+              </div>
+            )}
+
+            <div className="dashboard-grid">
+              <div className="stack">
+                <ReadingForm
+                  key={editingReading ? `edit-${editingReading.id}` : "create"}
+                  editingReading={editingReading}
+                  onCancelEdit={() => setEditingReading(null)}
+                  onSubmit={handleSaveReading}
+                />
+                <DailySlotChecklist
+                  summary={reports?.daily}
+                  loading={loadingReports || !reports}
+                />
+              </div>
+
+              <ReportsSection
+                selectedDate={selectedDate}
+                onDateChange={handleDateChange}
+                reports={reports}
+                loading={loadingReports || !reports}
+              />
+            </div>
+
+            <ReadingsTable
+              readings={readings}
+              pagination={pagination}
+              loading={loadingReadings}
+              onPageChange={(page) => void loadReadings(page)}
+              onEdit={setEditingReading}
+              onDelete={(id) => void handleDeleteReading(id)}
+            />
+          </main>
+        </div>
+      )}
+    </>
   );
 }
 

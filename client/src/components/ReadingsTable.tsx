@@ -4,6 +4,7 @@ import type { PaginationInfo, Reading } from "../types";
 interface ReadingsTableProps {
   readings: Reading[];
   pagination: PaginationInfo;
+  loading: boolean;
   onPageChange: (page: number) => void;
   onEdit: (reading: Reading) => void;
   onDelete: (id: number) => void;
@@ -12,10 +13,15 @@ interface ReadingsTableProps {
 export function ReadingsTable({
   readings,
   pagination,
+  loading,
   onPageChange,
   onEdit,
   onDelete,
 }: ReadingsTableProps) {
+  const startItem =
+    pagination.total === 0 ? 0 : (pagination.page - 1) * pagination.limit + 1;
+  const endItem = Math.min(pagination.page * pagination.limit, pagination.total);
+
   return (
     <section className="card">
       <div className="card-header">
@@ -25,7 +31,42 @@ export function ReadingsTable({
         </span>
       </div>
 
-      {readings.length === 0 ? (
+      {loading ? (
+        <div className="table-wrap" aria-label="Loading reading logbook">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Time slot</th>
+                <th>Glucose</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[1, 2, 3, 4, 5].map((row) => (
+                <tr key={row}>
+                  <td>
+                    <span className="skeleton skeleton-line" style={{ width: "88px" }} />
+                  </td>
+                  <td>
+                    <span className="skeleton skeleton-line" style={{ width: "124px" }} />
+                  </td>
+                  <td>
+                    <span className="skeleton skeleton-line" style={{ width: "68px" }} />
+                  </td>
+                  <td>
+                    <span className="skeleton skeleton-line" style={{ width: "74px" }} />
+                  </td>
+                  <td>
+                    <span className="skeleton skeleton-line" style={{ width: "104px" }} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : readings.length === 0 ? (
         <p className="empty-state">
           No readings recorded yet. Use the form above to log your first reading.
         </p>
@@ -55,7 +96,10 @@ export function ReadingsTable({
                       </td>
                       <td>
                         <span className={`range-badge ${range.status}`}>
-                          <span className={`status-dot ${range.status}`} aria-hidden="true" />
+                          <span
+                            className={`status-dot ${range.status}`}
+                            aria-hidden="true"
+                          />
                           {range.label}
                         </span>
                       </td>
@@ -82,8 +126,11 @@ export function ReadingsTable({
             </table>
           </div>
 
-          {pagination.totalPages > 1 && (
-            <div className="pagination-row">
+          <div className="pagination-bar">
+            <span className="muted small tabular">
+              Showing {startItem}–{endItem} of {pagination.total}
+            </span>
+            <div className="pagination-controls">
               <button
                 type="button"
                 className="btn small secondary"
@@ -104,7 +151,7 @@ export function ReadingsTable({
                 Next
               </button>
             </div>
-          )}
+          </div>
         </>
       )}
     </section>
