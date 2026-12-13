@@ -104,14 +104,18 @@ pnpm prisma:migrate
 pnpm seed
 ```
 
-The seed script creates:
-- **1 Doctor:** `doctor@sweety.app` / `Password123!`
-- **5 Assigned Patients** with **1,380 readings** spanning the last 90 days:
-  - `demo@sweety.app` / `Password123!` *(Demo Patient)*
-  - `aarav.mehta@sweety.app` / `Password123!`
-  - `priya.menon@sweety.app` / `Password123!`
-  - `rohan.kapoor@sweety.app` / `Password123!`
-  - `ananya.iyer@sweety.app` / `Password123!`
+#### Demo Credentials (Created by `pnpm seed`)
+
+| Role | Email | Password |
+| --- | --- | --- |
+| **Doctor** | `doctor@sweety.app` | `Password123!` |
+| **Patient (Demo)** | `demo@sweety.app` | `Password123!` |
+| **Patient** | `aarav.mehta@sweety.app` | `Password123!` |
+| **Patient** | `priya.menon@sweety.app` | `Password123!` |
+| **Patient** | `rohan.kapoor@sweety.app` | `Password123!` |
+| **Patient** | `ananya.iyer@sweety.app` | `Password123!` |
+
+*(All 5 patients are assigned to `doctor@sweety.app` with 1,380 readings spanning the last 90 days.)*
 
 #### 4. Install Frontend Dependencies
 ```bash
