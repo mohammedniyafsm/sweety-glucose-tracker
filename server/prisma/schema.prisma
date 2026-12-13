@@ -7,6 +7,11 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Role {
+  PATIENT
+  DOCTOR
+}
+
 enum ReadingSlot {
   MORNING_FASTING
   AFTER_BREAKFAST
@@ -19,6 +24,10 @@ model User {
   name         String
   email        String    @unique
   passwordHash String
+  role         Role      @default(PATIENT)
+  doctorId     Int?
+  doctor       User?     @relation("DoctorPatients", fields: [doctorId], references: [id], onDelete: SetNull)
+  patients     User[]    @relation("DoctorPatients")
   createdAt    DateTime  @default(now())
   readings     Reading[]
 }

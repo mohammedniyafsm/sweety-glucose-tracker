@@ -2,6 +2,7 @@ import cors from "cors";
 import express from "express";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { authRouter } from "./routes/auth.js";
+import { doctorRouter } from "./routes/doctor.js";
 import { readingsRouter } from "./routes/readings.js";
 import { reportsRouter } from "./routes/reports.js";
 
@@ -22,6 +23,7 @@ export function createApp(): express.Express {
   app.use("/api/auth", authRouter);
   app.use("/api/readings", readingsRouter);
   app.use("/api/reports", reportsRouter);
+  app.use("/api/doctor", doctorRouter);
 
   app.use(errorHandler);
   return app;

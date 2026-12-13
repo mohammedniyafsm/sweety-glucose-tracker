@@ -1,4 +1,11 @@
-import type { PaginationInfo, Reading, ReportsResponse, User } from "./types";
+import type {
+  AssignedPatient,
+  PaginationInfo,
+  Reading,
+  ReportsResponse,
+  User,
+  UserRole,
+} from "./types";
 
 const TOKEN_KEY = "sweety_token";
 
@@ -39,7 +46,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  register(payload: { name: string; email: string; password: string }) {
+  register(payload: {
+    name: string;
+    email: string;
+    password: string;
+    role?: UserRole;
+  }) {
     return request<{ token: string; user: User }>("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),
@@ -87,6 +99,16 @@ export const api = {
   getReports(date: string) {
     return request<ReportsResponse>(
       `/api/reports?date=${encodeURIComponent(date)}`,
+    );
+  },
+
+  listDoctorPatients() {
+    return request<{ patients: AssignedPatient[] }>("/api/doctor/patients");
+  },
+
+  getDoctorPatientReports(patientId: number, date: string) {
+    return request<{ patient: { id: number; name: string; email: string } } & ReportsResponse>(
+      `/api/doctor/patients/${patientId}/reports?date=${encodeURIComponent(date)}`,
     );
   },
 };

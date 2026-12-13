@@ -1,3 +1,4 @@
+import { Role } from "../generated/prisma/client.js";
 import { getTodayIsoDate, parseIsoDateOnly } from "../lib/dateUtils.js";
 import { prisma } from "../lib/prisma.js";
 
@@ -18,6 +19,7 @@ export async function findUsersNeedingReminder(
   targetDate: Date,
 ): Promise<ReminderTarget[]> {
   const users = await prisma.user.findMany({
+    where: { role: Role.PATIENT },
     select: {
       id: true,
       name: true,

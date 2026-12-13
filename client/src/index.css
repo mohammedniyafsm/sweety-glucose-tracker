@@ -693,6 +693,49 @@ tbody tr {
   font-size: 0.82rem;
 }
 
+/* Doctor Portal Patient List */
+.patient-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.patient-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 150ms var(--ease-out), background-color 150ms ease;
+}
+
+.patient-item.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.patient-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .patient-item:hover:not(.active) {
+    background: var(--raised);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .btn,
   .tab,

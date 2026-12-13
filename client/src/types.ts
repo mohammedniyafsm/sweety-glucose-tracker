@@ -7,10 +7,20 @@ export const READING_SLOTS = [
 
 export type ReadingSlotLabel = (typeof READING_SLOTS)[number];
 
+export type UserRole = "PATIENT" | "DOCTOR";
+
 export interface User {
   id: number;
   name: string;
   email: string;
+  role: UserRole;
+}
+
+export interface AssignedPatient {
+  id: number;
+  name: string;
+  email: string;
+  readingCount: number;
 }
 
 export interface Reading {

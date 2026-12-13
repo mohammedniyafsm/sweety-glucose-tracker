@@ -1,6 +1,6 @@
 import "dotenv/config";
 import bcrypt from "bcrypt";
-import { ReadingSlot } from "../src/generated/prisma/client.js";
+import { ReadingSlot, Role } from "../src/generated/prisma/client.js";
 import { prisma } from "../src/lib/prisma.js";
 
 const SALT_ROUNDS = 10;
@@ -10,15 +10,33 @@ function utcDate(year: number, monthIndex: number, day: number): Date {
 }
 
 async function main(): Promise<void> {
-  const demoEmail = "demo@sweety.app";
   const passwordHash = await bcrypt.hash("Password123!", SALT_ROUNDS);
 
+  const doctor = await prisma.user.upsert({
+    where: { email: "doctor@sweety.app" },
+    update: { name: "Dr. Sarah Nair", role: Role.DOCTOR, passwordHash },
+    create: {
+      name: "Dr. Sarah Nair",
+      email: "doctor@sweety.app",
+      role: Role.DOCTOR,
+      passwordHash,
+    },
+  });
+
+  const demoEmail = "demo@sweety.app";
   const user = await prisma.user.upsert({
     where: { email: demoEmail },
-    update: { name: "Demo Patient", passwordHash },
+    update: {
+      name: "Demo Patient",
+      role: Role.PATIENT,
+      doctorId: doctor.id,
+      passwordHash,
+    },
     create: {
       name: "Demo Patient",
       email: demoEmail,
+      role: Role.PATIENT,
+      doctorId: doctor.id,
       passwordHash,
     },
   });

@@ -34,9 +34,9 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
     }
   }
 
-  function fillDemoCredentials() {
+  function fillDemoCredentials(demoEmail: string) {
     setMode("login");
-    setEmail("demo@sweety.app");
+    setEmail(demoEmail);
     setPassword("Password123!");
     setError(null);
   }
@@ -136,13 +136,22 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
           </button>
 
           {mode === "login" && (
-            <button
-              type="button"
-              className="btn secondary"
-              onClick={fillDemoCredentials}
-            >
-              Use demo patient (demo@sweety.app)
-            </button>
+            <div className="stack-sm">
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => fillDemoCredentials("demo@sweety.app")}
+              >
+                Use demo patient (demo@sweety.app)
+              </button>
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => fillDemoCredentials("doctor@sweety.app")}
+              >
+                Use demo doctor (doctor@sweety.app)
+              </button>
+            </div>
           )}
         </form>
       </div>

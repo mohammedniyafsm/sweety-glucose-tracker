@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import { Router, type Response } from "express";
 import { z } from "zod";
+import { Role } from "../generated/prisma/client.js";
 import { HttpError } from "../lib/errors.js";
 import { prisma } from "../lib/prisma.js";
 import {
@@ -15,6 +16,8 @@ const registerSchema = z.object({
   name: z.string().trim().min(1, "Name is required."),
   email: z.string().trim().email("Please enter a valid email address."),
   password: z.string().min(6, "Password must be at least 6 characters."),
+  role: z.enum(["PATIENT", "DOCTOR"]).optional(),
+  doctorId: z.number().int().positive().optional(),
 });
 
 const loginSchema = z.object({
@@ -44,8 +47,12 @@ authRouter.post("/register", async (req, res: Response, next) => {
         name: parsed.data.name,
         email,
         passwordHash,
+        role: parsed.data.role === "DOCTOR" ? Role.DOCTOR : Role.PATIENT,
+        ...(parsed.data.doctorId !== undefined
+          ? { doctorId: parsed.data.doctorId }
+          : {}),
       },
-      select: { id: true, name: true, email: true },
+      select: { id: true, name: true, email: true, role: true },
     });
 
     const token = signToken(created);
@@ -74,7 +81,12 @@ authRouter.post("/login", async (req, res: Response, next) => {
       throw new HttpError(401, "Invalid email or password.");
     }
 
-    const safeUser = { id: user.id, name: user.name, email: user.email };
+    const safeUser = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    };
     const token = signToken(safeUser);
     res.json({ token, user: safeUser });
   } catch (err) {

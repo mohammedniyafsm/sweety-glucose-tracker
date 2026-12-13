@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { api, getStoredToken, setStoredToken } from "./api";
 import { AuthForm } from "./components/AuthForm";
+import { DoctorPortal } from "./components/DoctorPortal";
 import { ReadingForm } from "./components/ReadingForm";
 import { ReadingsTable } from "./components/ReadingsTable";
 import { DailySlotChecklist, ReportsSection } from "./components/ReportsSection";
@@ -74,7 +75,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || user.role === "DOCTOR") return;
     let cancelled = false;
 
     Promise.all([api.listReadings(1, PAGE_SIZE), api.getReports(selectedDate)])
@@ -216,36 +217,45 @@ export function App() {
               </div>
             )}
 
-            <div className="dashboard-grid">
-              <div className="stack" ref={formContainerRef}>
-                <ReadingForm
-                  key={editingReading ? `edit-${editingReading.id}` : "create"}
-                  editingReading={editingReading}
-                  onCancelEdit={() => setEditingReading(null)}
-                  onSubmit={handleSaveReading}
-                />
-                <DailySlotChecklist
-                  summary={reports?.daily}
-                  loading={loadingReports || !reports}
-                />
-              </div>
-
-              <ReportsSection
+            {user.role === "DOCTOR" ? (
+              <DoctorPortal
                 selectedDate={selectedDate}
                 onDateChange={handleDateChange}
-                reports={reports}
-                loading={loadingReports || !reports}
               />
-            </div>
+            ) : (
+              <>
+                <div className="dashboard-grid">
+                  <div className="stack" ref={formContainerRef}>
+                    <ReadingForm
+                      key={editingReading ? `edit-${editingReading.id}` : "create"}
+                      editingReading={editingReading}
+                      onCancelEdit={() => setEditingReading(null)}
+                      onSubmit={handleSaveReading}
+                    />
+                    <DailySlotChecklist
+                      summary={reports?.daily}
+                      loading={loadingReports || !reports}
+                    />
+                  </div>
 
-            <ReadingsTable
-              readings={readings}
-              pagination={pagination}
-              loading={loadingReadings}
-              onPageChange={(page) => void loadReadings(page)}
-              onEdit={handleStartEdit}
-              onDelete={(id) => void handleDeleteReading(id)}
-            />
+                  <ReportsSection
+                    selectedDate={selectedDate}
+                    onDateChange={handleDateChange}
+                    reports={reports}
+                    loading={loadingReports || !reports}
+                  />
+                </div>
+
+                <ReadingsTable
+                  readings={readings}
+                  pagination={pagination}
+                  loading={loadingReadings}
+                  onPageChange={(page) => void loadReadings(page)}
+                  onEdit={handleStartEdit}
+                  onDelete={(id) => void handleDeleteReading(id)}
+                />
+              </>
+            )}
           </main>
         </div>
       )}
