@@ -27,5 +27,33 @@ services:
       timeout: 3s
       retries: 5
 
+  server:
+    build:
+      context: ./server
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/sweety?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: change-me-in-production-32-chars-minimum
+      JWT_EXPIRES_IN: 7d
+      PORT: 3000
+      CLIENT_ORIGIN: http://localhost:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  client:
+    build:
+      context: ./client
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - server
+
 volumes:
   sweety_pgdata:
