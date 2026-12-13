@@ -3,7 +3,7 @@ import { api, getStoredToken, setStoredToken } from "./api";
 import { AuthForm } from "./components/AuthForm";
 import { ReadingForm } from "./components/ReadingForm";
 import { ReadingsTable } from "./components/ReadingsTable";
-import { ReportsSection } from "./components/ReportsSection";
+import { DailySlotChecklist, ReportsSection } from "./components/ReportsSection";
 import type {
   PaginationInfo,
   Reading,
@@ -133,38 +133,53 @@ export function App() {
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand-inline">
-            <span className="brand-badge">Sweety</span>
-            <span className="brand-title">Blood Glucose Tracker</span>
+            <span className="brand-mark" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+              </svg>
+            </span>
+            <span className="brand-name">Sweety</span>
+            <span className="brand-divider" aria-hidden="true">/</span>
+            <span className="brand-subtitle">Blood glucose logbook</span>
           </div>
+
           <div className="user-bar">
-            <span className="muted">Hi, {user.name}</span>
-            <button type="button" className="btn small secondary" onClick={handleLogout}>
+            <span className="user-pill">
+              <span className="status-dot normal" aria-hidden="true" />
+              {user.name}
+            </span>
+            <button type="button" className="btn small ghost" onClick={handleLogout}>
               Log out
             </button>
           </div>
         </div>
       </header>
 
-      <main className="main-content stack-lg">
+      <main className="main-content">
         {bannerError && (
           <div className="alert error" role="alert">
             {bannerError}
           </div>
         )}
 
-        <ReadingForm
-          key={editingReading ? `edit-${editingReading.id}` : "create"}
-          editingReading={editingReading}
-          onCancelEdit={() => setEditingReading(null)}
-          onSubmit={handleSaveReading}
-        />
+        <div className="dashboard-grid">
+          <div className="stack">
+            <ReadingForm
+              key={editingReading ? `edit-${editingReading.id}` : "create"}
+              editingReading={editingReading}
+              onCancelEdit={() => setEditingReading(null)}
+              onSubmit={handleSaveReading}
+            />
+            {reports && <DailySlotChecklist summary={reports.daily} />}
+          </div>
 
-        <ReportsSection
-          selectedDate={selectedDate}
-          onDateChange={setSelectedDate}
-          reports={reports}
-          loading={loadingReports}
-        />
+          <ReportsSection
+            selectedDate={selectedDate}
+            onDateChange={setSelectedDate}
+            reports={reports}
+            loading={loadingReports}
+          />
+        </div>
 
         <ReadingsTable
           readings={readings}

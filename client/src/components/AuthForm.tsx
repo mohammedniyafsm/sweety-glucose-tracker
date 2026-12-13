@@ -45,12 +45,19 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
     <div className="auth-shell">
       <div className="card auth-card">
         <div className="brand-header">
-          <span className="brand-badge">Sweety</span>
-          <h1>Blood Glucose Tracker</h1>
-          <p className="muted">
+          <div className="brand-inline">
+            <span className="brand-mark" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
+              </svg>
+            </span>
+            <span className="brand-name">Sweety</span>
+          </div>
+          <h1>Blood glucose logbook</h1>
+          <p className="muted small">
             {mode === "login"
-              ? "Sign in to record readings and view your reports."
-              : "Create an account to start tracking your glucose."}
+              ? "Sign in to record daily readings and review your clinical summaries"
+              : "Create a patient account to track your daily blood glucose"}
           </p>
         </div>
 
@@ -77,10 +84,10 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="stack">
+        <form onSubmit={handleSubmit} className="stack-sm">
           {mode === "register" && (
             <label className="field">
-              <span>Name</span>
+              <span>Full name</span>
               <input
                 type="text"
                 value={name}
@@ -92,12 +99,12 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
           )}
 
           <label className="field">
-            <span>Email</span>
+            <span>Email address</span>
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              placeholder="patient@example.com"
               required
             />
           </label>
@@ -122,7 +129,7 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
 
           <button type="submit" className="btn primary" disabled={submitting}>
             {submitting
-              ? "Please wait..."
+              ? "Signing in..."
               : mode === "login"
                 ? "Log in"
                 : "Create account"}
@@ -134,7 +141,7 @@ export function AuthForm({ onSuccess }: AuthFormProps) {
               className="btn secondary"
               onClick={fillDemoCredentials}
             >
-              Fill demo user (demo@sweety.app)
+              Use demo patient (demo@sweety.app)
             </button>
           )}
         </form>

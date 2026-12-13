@@ -15,16 +15,18 @@ function getTodayIso(): string {
   return new Date().toLocaleDateString("en-CA");
 }
 
-function validateReadingFields(
-  date: string,
-  rawValue: string,
-): string | null {
+function validateReadingFields(date: string, rawValue: string): string | null {
   if (!rawValue.trim()) {
     return "Please enter a glucose value.";
   }
 
   const parsed = Number(rawValue.trim());
-  if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 40 || parsed > 600) {
+  if (
+    !Number.isFinite(parsed) ||
+    !Number.isInteger(parsed) ||
+    parsed < 40 ||
+    parsed > 600
+  ) {
     return "Value must be between 40 and 600 mg/dl.";
   }
 
@@ -78,46 +80,48 @@ export function ReadingForm({
 
   return (
     <section className="card">
-      <h2>{editingReading ? "Edit Reading" : "Add Glucose Reading"}</h2>
-      <form onSubmit={handleSubmit} className="reading-form" noValidate>
-        <div className="form-grid">
-          <label className="field">
-            <span>Date</span>
-            <input
-              type="date"
-              aria-label="Date"
-              value={date}
-              max={getTodayIso()}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </label>
+      <div className="card-header">
+        <h2>{editingReading ? "Edit reading" : "Record glucose reading"}</h2>
+        <span className="muted small">40–600 mg/dl</span>
+      </div>
 
-          <label className="field">
-            <span>Time slot</span>
-            <select
-              aria-label="Time slot"
-              value={slot}
-              onChange={(e) => setSlot(e.target.value as ReadingSlotLabel)}
-            >
-              {READING_SLOTS.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
+      <form onSubmit={handleSubmit} className="stack-sm" noValidate>
+        <label className="field">
+          <span>Date</span>
+          <input
+            type="date"
+            aria-label="Date"
+            value={date}
+            max={getTodayIso()}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </label>
 
-          <label className="field">
-            <span>Glucose (mg/dl)</span>
-            <input
-              type="number"
-              aria-label="Glucose (mg/dl)"
-              placeholder="e.g. 115"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-            />
-          </label>
-        </div>
+        <label className="field">
+          <span>Time slot</span>
+          <select
+            aria-label="Time slot"
+            value={slot}
+            onChange={(e) => setSlot(e.target.value as ReadingSlotLabel)}
+          >
+            {READING_SLOTS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="field">
+          <span>Glucose (mg/dl)</span>
+          <input
+            type="number"
+            aria-label="Glucose (mg/dl)"
+            placeholder="e.g. 115"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+          />
+        </label>
 
         {error && (
           <div className="alert error" role="alert">
